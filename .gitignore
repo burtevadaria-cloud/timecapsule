@@ -1,15 +1,23 @@
-# Environment configuration
+# Runtime session files
+/storage/sessions/*
+!/storage/sessions/.gitkeep
+
+# Local uploads
+/storage/uploads/*
+!/storage/uploads/.gitkeep
+
+# Environment files
 .env
 .env.*
 !.env.example
 
 # Dependencies
-vendor/
-
-# Deployment packages
-*.zip
-*.pem
+/vendor/
 
 # Local backups
 *.save
 *.bak
+
+# Certificates and archives
+*.pem
+*.zip
