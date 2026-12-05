@@ -72,20 +72,3 @@ class Storage
         exit;
     }
 }
-EOF
-
-sudo sed -i 's/local disk (storage\/uploads)/timecapsule-dev-uploads-burtevadaria/g' /var/www/timecapsule/views/layout.php
-
-grep -q "S3_BUCKET" /var/www/timecapsule/.env || sudo tee -a /var/www/timecapsule/.env > /dev/null << 'EOF'
-S3_BUCKET=timecapsule-dev-uploads-burtevadaria
-AWS_REGION=eu-central-1
-EOF
-
-grep -q "S3_BUCKET" /var/www/timecapsule/.env.example || sudo tee -a /var/www/timecapsule/.env.example > /dev/null << 'EOF'
-S3_BUCKET=timecapsule-dev-uploads-burtevadaria
-AWS_REGION=eu-central-1
-EOF
-
-sudo chown -R ec2-user:apache /var/www/timecapsule
-composer require aws/aws-sdk-php
-sudo systemctl restart php-fpm httpd

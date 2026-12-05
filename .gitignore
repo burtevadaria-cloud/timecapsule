@@ -1,7 +1,15 @@
-/vendor/
-/.env
-/storage/uploads/*
-!/storage/uploads/.gitkeep
-/storage/sessions/*
-!/storage/sessions/.gitkeep
-/storage/*.log
+# Environment configuration
+.env
+.env.*
+!.env.example
+
+# Dependencies
+vendor/
+
+# Deployment packages
+*.zip
+*.pem
+
+# Local backups
+*.save
+*.bak
