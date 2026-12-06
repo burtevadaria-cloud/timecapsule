@@ -48,28 +48,6 @@ class CapsuleRepository
         return array_map([Capsule::class, 'fromRow'], $rows);
     }
 
-    /**
-     * Mark every due capsule as opened and return the rows that were changed
-     * (id, user_id, title, recipient_email, owner_email).
-     *
-     * This is ONE atomic statement: the UPDATE only returns rows it changed itself, so
-     * when two requests run it at the same time, each capsule is opened (and returned)
-     * only once.
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    public function openDue(string $now): array
-    {
-        return $this->db->fetchAll(
-            'UPDATE capsules c
-                SET opened_at = ?
-               FROM users u
-              WHERE u.id = c.user_id AND c.opened_at IS NULL AND c.open_at <= ?
-             RETURNING c.id, c.user_id, c.title, c.recipient_email, u.email AS owner_email',
-            [$now, $now]
-        );
-    }
-
     // Insert a capsule and return it as it is stored in the database.
     // $data keys: user_id, title, message, open_at_utc ("Y-m-d H:i:s", UTC), is_public, recipient_email,
     // file_path, file_name, file_mime.

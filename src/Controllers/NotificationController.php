@@ -8,7 +8,7 @@ use App\Auth;
 use App\Repositories\NotificationRepository;
 use App\View;
 
-// The "e-mails" the app would have sent (rows written by Mailer and by CapsuleOpener).
+// Notifications are created by background Lambda functions.
 class NotificationController extends Controller
 {
     public function __construct(

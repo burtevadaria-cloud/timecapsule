@@ -44,7 +44,7 @@ class Capsule
         );
     }
 
-    // opened_at is set by CapsuleOpener at the start of the first request after the open time.
+    // opened_at is set by the scheduled Lambda function.
     public function isOpened(): bool
     {
         return $this->openedAt !== null;
