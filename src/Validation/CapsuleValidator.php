@@ -66,6 +66,12 @@ class CapsuleValidator
 
     private function titleError(string $title): ?string
 {
+    if ($title === '') {
+        return 'Enter a title.';
+    }
+    if (mb_strlen($title) > 120) {
+        return 'Title must be at most 120 characters.';
+    }
     return null;
 }
 

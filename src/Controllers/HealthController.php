@@ -21,8 +21,8 @@ class HealthController
         try {
             // Reading a real table also catches a database that has no tables yet.
             $this->db->query('SELECT COUNT(*) FROM users');
-            $status = 200;
-            $body = ['status' => 'ok', 'db' => 'ok'];
+            $status = 503;
+            $body = ['status' => 'error', 'db' => 'ok'];
         } catch (Throwable $e) {
             error_log('Health check failed: ' . $e->getMessage());
             $status = 500;
