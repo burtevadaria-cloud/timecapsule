@@ -1,26 +1,34 @@
 #!/bin/sh
-# Runs every time the container starts, before Apache.
+
 set -e
+
 cd /var/www/html
 
-# 1. Wait until PostgreSQL accepts connections (it may still be starting).
-echo "Waiting for the database at ${DB_HOST:-localhost}..."
-tries=0
-until php -r 'require "vendor/autoload.php"; (new App\App(getcwd()))->db->connect();' >/dev/null 2>&1; do
-    tries=$((tries + 1))
-    if [ "$tries" -ge 30 ]; then
-        echo "Database is not reachable, giving up."
-        exit 1
-    fi
-    sleep 2
-done
+if [ "${DB_INIT:-false}" = "true" ]; then
 
-# 2. Create the tables (safe to run on every start).
-php bin/init-db.php
+    echo "Waiting for PostgreSQL..."
 
-# 3. Apache runs as www-data and must be able to write uploads and sessions.
+    tries=0
+
+    until php -r 'require "vendor/autoload.php"; (new App\App(getcwd()))->db->connect();' >/dev/null 2>&1; do
+
+        tries=$((tries + 1))
+
+        if [ "$tries" -ge 30 ]; then
+            echo "Database is not reachable." >&2
+            exit 1
+        fi
+
+        sleep 2
+    done
+
+    php bin/init-db.php
+    php bin/migrate-background-jobs.php
+
+fi
+
 mkdir -p storage/uploads storage/sessions
+
 chown -R www-data:www-data storage
 
-# 4. Start the web server (the CMD from the Dockerfile).
 exec "$@"

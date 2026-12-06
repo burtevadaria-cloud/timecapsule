@@ -14,38 +14,51 @@ class Session
     }
 
     public function start(): void
-    {
-        $region = $_ENV['AWS_REGION']
-            ?? getenv('AWS_REGION')
-            ?: 'eu-central-1';
+{
+    $config = new Config();
 
-        $tableName = $_ENV['DYNAMODB_SESSION_TABLE']
-            ?? getenv('DYNAMODB_SESSION_TABLE')
-            ?: 'timecapsule-dev-sessions';
+    $driver = $config->getString(
+        'SESSION_DRIVER',
+        'dynamodb'
+    );
 
+    if ($driver === 'dynamodb') {
         $dynamoDb = new DynamoDbClient([
-            'region' => $region,
+            'region' => $config->getString(
+                'AWS_REGION',
+                'eu-central-1'
+            ),
             'version' => 'latest',
         ]);
 
         $sessionHandler = SessionHandler::fromClient(
             $dynamoDb,
             [
-                'table_name' => $tableName,
+                'table_name' => $config->getString(
+                    'DYNAMODB_SESSION_TABLE',
+                    'timecapsule-dev-sessions'
+                ),
             ]
         );
 
         $sessionHandler->register();
 
-        session_name('timecapsule_session');
+    } elseif ($driver === 'file') {
+        session_save_path($this->savePath);
 
-        session_set_cookie_params([
-            'httponly' => true,
-            'samesite' => 'Lax',
-        ]);
-
-        session_start();
+    } else {
+        throw new \RuntimeException('Unknown session driver');
     }
+
+    session_name('timecapsule_session');
+
+    session_set_cookie_params([
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+
+    session_start();
+}
 
     public function isStarted(): bool
     {
