@@ -1,0 +1,178 @@
+
+name: TimeCapsule CI/CD
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: eu-central-1
+  ECR_REPOSITORY: timecapsule-dev-app
+  ECS_CLUSTER: timecapsule-dev-cluster
+  ECS_SERVICE: timecapsule-dev-app-service-yq0y921n
+  CONTAINER_NAME: timecapsule
+
+jobs:
+
+  test:
+    name: Test application
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build test image
+        run: |
+          docker build \
+            --platform linux/amd64 \
+            -t timecapsule:test .
+
+      - name: Check PHP syntax
+        run: |
+          docker run --rm \
+            --mount "type=bind,source=$PWD/tests,target=/var/www/html/tests,readonly" \
+            --entrypoint sh timecapsule:test \
+            -c 'find src public views bin tests -type f -name "*.php" -print0 | xargs -0 -n 1 php -l'
+
+      - name: Run automated tests
+        run: |
+          docker run --rm \
+            --mount "type=bind,source=$PWD/tests,target=/var/www/html/tests,readonly" \
+            --entrypoint php timecapsule:test \
+            tests/run.php
+
+  deploy:
+    name: Deploy to AWS ECS
+    needs: test
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+      id-token: write
+
+    concurrency:
+      group: timecapsule-production
+      cancel-in-progress: false
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push Docker image
+        id: image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          set -euo pipefail
+
+          TAG=$(git rev-parse --short=7 HEAD)
+          IMAGE_URI="$ECR_REGISTRY/$ECR_REPOSITORY:$TAG"
+
+          if aws ecr describe-images \
+            --repository-name "$ECR_REPOSITORY" \
+            --image-ids imageTag="$TAG" \
+            >/dev/null 2>&1; then
+
+            echo "Image with this tag already exists."
+
+          else
+
+            docker build \
+              --platform linux/amd64 \
+              --build-arg APP_VERSION="$TAG" \
+              -t "$IMAGE_URI" .
+
+            docker push "$IMAGE_URI"
+
+          fi
+
+          echo "uri=$IMAGE_URI" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+          echo "Image version: $TAG"
+
+      - name: Download current task definition
+        run: |
+          CURRENT_TASK=$(aws ecs describe-services \
+            --cluster "$ECS_CLUSTER" \
+            --services "$ECS_SERVICE" \
+            --query 'services[0].taskDefinition' \
+            --output text)
+
+          aws ecs describe-task-definition \
+            --task-definition "$CURRENT_TASK" \
+            --query taskDefinition \
+            --output json > task-definition.json
+
+      - name: Update container image
+        id: render
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-definition.json
+          container-name: ${{ env.CONTAINER_NAME }}
+          image: ${{ steps.image.outputs.uri }}
+
+      - name: Deploy new ECS task definition
+        id: deployment
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render.outputs.task-definition }}
+          service: ${{ env.ECS_SERVICE }}
+          cluster: ${{ env.ECS_CLUSTER }}
+          wait-for-service-stability: true
+
+      - name: Verify deployed revision
+        env:
+          EXPECTED_TASK: ${{ steps.deployment.outputs.task-definition-arn }}
+        run: |
+          set -euo pipefail
+
+          SERVICE_JSON=$(aws ecs describe-services \
+            --cluster "$ECS_CLUSTER" \
+            --services "$ECS_SERVICE" \
+            --query 'services[0]' \
+            --output json)
+
+          ACTUAL_TASK=$(echo "$SERVICE_JSON" | jq -r '.taskDefinition')
+
+          if [ -z "$EXPECTED_TASK" ] || [ "$ACTUAL_TASK" != "$EXPECTED_TASK" ]; then
+            echo "::error::Deployment failed or ECS rolled back."
+            exit 1
+          fi
+
+          if ! echo "$SERVICE_JSON" | jq -e '
+            .desiredCount > 0 and
+            .runningCount == .desiredCount and
+            .pendingCount == 0 and
+            (.deployments | length == 1) and
+            .deployments[0].rolloutState == "COMPLETED"
+          ' > /dev/null; then
+
+            echo "::error::ECS service is not stable."
+            exit 1
+
+          fi
+
+          echo "Deployment completed successfully."
+          echo "Deployed version: ${{ steps.image.outputs.tag }}"

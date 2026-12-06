@@ -72,14 +72,19 @@ $navLink = function (string $key, string $href, string $label) use ($nav, $view)
   </div>
 </main>
 
+
 <footer class="site-footer">
   <div class="container">
-    <?php // Which machine answered, and where the data and uploaded files are kept. ?>
-    Served by <code><?= $view->e($hostname) ?></code> · DB: <code><?= $view->e($dbHost) ?></code> · Files: <code>timecapsule-dev-uploads-burtevadaria</code><br>
+    Served by <code><?= $view->e($hostname) ?></code>
+    · Version: <code><?= $view->e((new \App\Config())->getString('APP_VERSION', 'local')) ?></code>
+    · DB: <code><?= $view->e($dbHost) ?></code>
+    · Files: <code>timecapsule-dev-uploads-burtevadaria</code>
+    <br>
     <strong>Daria Burteva</strong>
-    <strong>LR7</strong>
+    <strong>LR8</strong>
   </div>
 </footer>
+
 
 </body>
 </html>

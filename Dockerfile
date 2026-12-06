@@ -26,6 +26,8 @@ RUN composer install \
     --optimize-autoloader
 
 FROM base AS runtime
+ARG APP_VERSION=local
+ENV APP_VERSION=${APP_VERSION}
 
 RUN a2enmod rewrite
 
