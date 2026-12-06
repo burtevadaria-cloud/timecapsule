@@ -9,7 +9,7 @@ echo "=== TimeCapsule Lab7 deployment ==="
 APP_DIR="/var/www/timecapsule"
 REGION="eu-central-1"
 BRANCH="lab7-recovery"
-COMMIT="c5fc2083cb92215f23cce07d831f69a4a0ce7591"
+COMMIT="844b124d7d36b930f599f1916052f88c8bbb78c9"
 
 cd "$APP_DIR"
 
