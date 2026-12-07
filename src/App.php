@@ -107,12 +107,15 @@ class App
             $this->auth,
             $this->session,
             $this->capsules,
-            new CapsuleValidator($this->config->getInt('MAX_UPLOAD_MB', 5)),
+            new CapsuleValidator(
+                $this->config->getInt('MAX_UPLOAD_MB', 5)
+                ),
             new Storage($this->uploadDir()),
             new EventPublisher(
             $this->config->getString('AWS_REGION', 'eu-central-1'),
             $this->config->getString('SNS_EVENTS_TOPIC_ARN')
-),
+         ),
+            new ImageModerator($this->config),
         );
         $wall = new WallController($this->view, $this->capsules);
         $notifications = new NotificationController($this->view, $this->auth, $this->notifications);

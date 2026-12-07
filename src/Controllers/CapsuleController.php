@@ -7,6 +7,7 @@ namespace App\Controllers;
 use App\Auth;
 use App\Http\HttpException;
 use App\EventPublisher;
+use App\ImageModerator;
 use App\Models\Capsule;
 use App\Repositories\CapsuleRepository;
 use App\Session;
@@ -26,6 +27,7 @@ class CapsuleController extends Controller
         private readonly CapsuleValidator $validator,
         private readonly Storage $storage,
         private readonly EventPublisher $events,
+        private readonly ImageModerator $moderator,
     ) {
         parent::__construct($view);
     }
@@ -66,6 +68,23 @@ class CapsuleController extends Controller
             $this->renderForm($data, $errors, 422);
             return;
         }
+
+        if ($upload !== null) {
+            $moderationError = $this->moderator->check(
+            $upload['file']['tmp_name'],
+            $upload['mime']
+        );
+
+        if ($moderationError !== null) {
+            $this->renderForm(
+            $data,
+            ['attachment' => $moderationError],
+            422
+        );
+
+        return;
+        }
+    }
 
         // 1. Save the attachment (if any).
         $data['file_path'] = null;
