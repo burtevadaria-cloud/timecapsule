@@ -130,9 +130,14 @@ jobs:
         id: render
         uses: aws-actions/amazon-ecs-render-task-definition@v1
         with:
-          task-definition: task-definition.json
-          container-name: ${{ env.CONTAINER_NAME }}
-          image: ${{ steps.image.outputs.uri }}
+            task-definition: task-definition.json
+            container-name: ${{ env.CONTAINER_NAME }}
+            image: ${{ steps.image.outputs.uri }}
+            environment-variables: |
+              AWS_REGION=eu-central-1
+              REKOGNITION_ENABLED=true
+              REKOGNITION_MIN_CONFIDENCE=70
+              REKOGNITION_ENDPOINT=https://rekognition.eu-central-1.amazonaws.com
 
       - name: Deploy new ECS task definition
         id: deployment
